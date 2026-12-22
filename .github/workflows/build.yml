@@ -5,6 +5,7 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
+  workflow_dispatch:
 
 # Read-only by default; only the release job (v* tags) can write.
 # Actions are pinned to commit SHAs (tags can be moved).
