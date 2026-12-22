@@ -18,6 +18,7 @@ namespace Stackshot
 
         static EdTip one;
         static Timer delay;
+        static Timer watch;
         static double hiddenAt = -1e9;
         static Control owner;
         static Rectangle anchor;
@@ -75,12 +76,21 @@ namespace Stackshot
         {
             if (delay != null) delay.Stop();
             pending = null;
-            if (one == null || one.IsDisposed || !one.wanted) return;
+            if (watch != null) watch.Stop();
+            if (one == null || one.IsDisposed) return;
+            if (one.wanted) hiddenAt = Anim.Now;
+            // Hide at once, even if already marked unwanted: no fade that a later step could replace.
             one.wanted = false;
-            hiddenAt = Anim.Now;
-            EdTip t = one;
-            t.alpha.Go(0, 90, 0, Ease.OutCubic, delegate { if (!t.wanted && !t.IsDisposed) t.Hide(); });
-            Anim.Wake(t);
+            one.alpha.Set(0);
+            one.Hide();
+        }
+
+        // Safety net: hides the tip once the pointer leaves its item or the host goes away.
+        static void Check()
+        {
+            Control c = owner;
+            if (c == null || c.IsDisposed || !c.IsHandleCreated || !c.Visible || !c.RectangleToScreen(anchor).Contains(Cursor.Position))
+                Cancel();
         }
 
         static void ShowPending()
@@ -90,6 +100,13 @@ namespace Stackshot
             pending = null;
             if (tip == null || c == null || c.IsDisposed || !c.IsHandleCreated || !c.Visible) return;
             if (one == null || one.IsDisposed) one = new EdTip();
+            if (watch == null)
+            {
+                watch = new Timer();
+                watch.Interval = 200;
+                watch.Tick += delegate { Check(); };
+            }
+            watch.Start();
             one.Open(c, anchor, tip);
         }
 
@@ -142,6 +159,8 @@ namespace Stackshot
             if (fresh && !Visible) { alpha.Set(0); ApplyAlpha(); }
             Redraw();
             ShowQuiet();
+            // Cancel() may have run while the window was being shown.
+            if (!wanted) { Hide(); return; }
             alpha.Go(1, 110, 0, Ease.OutCubic, null);
             Anim.Wake(this);
         }
