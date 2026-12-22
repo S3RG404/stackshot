@@ -1,4 +1,4 @@
-// Stackshot - Historial: every capture and recording, newest first in groups of days, found by its name or by the text in
+﻿// Stackshot - Historial: every capture and recording, newest first in groups of days, found by its name or by the text in
 // it (read by HistoryIndex). The grid only builds the rows near what the page shows.
 // MIT License - https://github.com/rubenitx/stackshot
 using System;
@@ -53,6 +53,7 @@ namespace Stackshot
             if (!settings.HistorySearch) Add(HistoryOffCard());
             Add(HistorySearchField());
             Add(HistoryChipsRow());
+            Add(HistoryActionsRow());
             historyStatus = HistoryStatusLine();
             Add(historyStatus);
             historyNotice = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 36, 0, 36), Visibility = Visibility.Collapsed };
@@ -111,6 +112,13 @@ namespace Stackshot
             };
             PreviewKeyDown += delegate(object o, KeyEventArgs e)
             {
+                if (HistoryLive && historySelecting && historyBox != null && !historyBox.IsKeyboardFocusWithin && (e.Key == Key.Delete || e.Key == Key.Escape))
+                {
+                    e.Handled = true;
+                    if (e.Key == Key.Delete) HistoryDeletePicked();
+                    else HistorySelect(false);
+                    return;
+                }
                 if (!HistoryLive || historyBox == null || e.Key != Key.F || Keyboard.Modifiers != ModifierKeys.Control) return;
                 e.Handled = true;
                 historyBox.Focus();
@@ -555,6 +563,7 @@ namespace Stackshot
         {
             historyShown = shown;
             historyWords = words;
+            HistoryKeepShown(shown);
             int n = shown.Count;
             if (historyCount != null)
             {
@@ -685,7 +694,7 @@ namespace Stackshot
         {
             Palette pal = Ds.Brushes;
             HistoryTile t = new HistoryTile { Item = it, Cursor = Cursors.Hand, Background = Brushes.Transparent, Label = it.Name, Help = HistoryTime(it.When, group), Radius = 8,
-                                              Role = Access.ListItem, Do = delegate { HistoryOpen(it, 0); } };
+                                              Role = Access.ListItem };
             Grid pic = new Grid { Height = h };
             Border img = new Border { CornerRadius = new CornerRadius(8), Background = Ds.Brush(pal.Thumb), BorderBrush = Ds.Brush(pal.Hairline), BorderThickness = new Thickness(1) };
             pic.Children.Add(img);
@@ -702,6 +711,25 @@ namespace Stackshot
             }
             Border ring = new Border { CornerRadius = new CornerRadius(8), BorderBrush = Ds.Brush(pal.Accent), BorderThickness = new Thickness(2), Opacity = 0, IsHitTestVisible = false };
             pic.Children.Add(ring);
+            Border check = new Border
+            {
+                Width = 20, Height = 20, CornerRadius = new CornerRadius(10), Margin = new Thickness(6), IsHitTestVisible = false,
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+                Background = Ds.Brush(pal.Accent), Child = new GlyphView("check", 12, pal.OnAccent, 2) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+            };
+            bool picked = historySelecting && historyPicked.Contains(it.Path);
+            check.Visibility = picked ? Visibility.Visible : Visibility.Collapsed;
+            if (picked) ring.Opacity = 1;
+            pic.Children.Add(check);
+            // A click opens the capture, or picks it while selecting.
+            Action activate = delegate
+            {
+                if (!historySelecting) { HistoryOpen(it, 0); return; }
+                bool on = HistoryToggle(it);
+                check.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+                HomeGlide(ring, OpacityProperty, on ? 1 : 0, 120, null);
+            };
+            t.Do = delegate { activate(); };
             t.Children.Add(pic);
             TextBlock when = Label(HistoryTime(it.When, group), Ds.Regular, 11.5, pal.Label2, new Thickness(2, 6, 2, 0));
             when.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -732,14 +760,14 @@ namespace Stackshot
             ToolTipService.SetInitialShowDelay(t, 700);
             bool pressed = false;
             t.MouseEnter += delegate { HomeGlide(ring, OpacityProperty, 1, 120, null); };
-            t.MouseLeave += delegate { pressed = false; HomeGlide(ring, OpacityProperty, 0, 200, null); };
+            t.MouseLeave += delegate { pressed = false; if (!(historySelecting && historyPicked.Contains(it.Path))) HomeGlide(ring, OpacityProperty, 0, 200, null); };
             t.MouseLeftButtonDown += delegate(object o, MouseButtonEventArgs e) { pressed = true; e.Handled = true; };
             t.MouseLeftButtonUp += delegate(object o, MouseButtonEventArgs e)
             {
                 if (!pressed) return;
                 pressed = false;
                 e.Handled = true;
-                HistoryOpen(it, 0);
+                activate();
             };
             t.MouseRightButtonUp += delegate(object o, MouseButtonEventArgs e)
             {
