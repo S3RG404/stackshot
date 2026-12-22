@@ -76,6 +76,7 @@ namespace Stackshot
         {
             if (delay != null) delay.Stop();
             pending = null;
+            ShotStack.Log("TIPDBG cancel: " + State());
             if (watch != null) watch.Stop();
             if (one == null || one.IsDisposed) return;
             if (one.wanted) hiddenAt = Anim.Now;
@@ -83,6 +84,13 @@ namespace Stackshot
             one.wanted = false;
             one.alpha.Set(0);
             one.Hide();
+            ShotStack.Log("TIPDBG hidden: " + State());
+        }
+
+        static string State()
+        {
+            if (one == null || one.IsDisposed) return "no window";
+            return "wanted=" + one.wanted + " visible=" + one.Visible + " handle=" + (one.IsHandleCreated ? one.Handle.ToString() : "none");
         }
 
         // Safety net: hides the tip once the pointer leaves its item or the host goes away.
@@ -107,7 +115,9 @@ namespace Stackshot
                 watch.Tick += delegate { Check(); };
             }
             watch.Start();
+            ShotStack.Log("TIPDBG open '" + tip + "' from " + c.GetType().Name + ": " + State());
             one.Open(c, anchor, tip);
+            ShotStack.Log("TIPDBG opened: " + State());
         }
 
         // Splits "Copiar al portapapeles  (Ctrl+C)" into the name and the key.
