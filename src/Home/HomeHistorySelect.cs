@@ -16,11 +16,11 @@ namespace Stackshot
         readonly HashSet<string> historyPicked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         StackPanel historyActions;
 
-        FrameworkElement HistoryActionsRow()
+        FrameworkElement HistoryActionChips()
         {
             historySelecting = false;
             historyPicked.Clear();
-            historyActions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14) };
+            historyActions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0) };
             HistoryPaintActions();
             return historyActions;
         }
@@ -31,20 +31,30 @@ namespace Stackshot
             historyActions.Children.Clear();
             if (!historySelecting)
             {
-                HistoryAction(I18n.T("Seleccionar", "Select"), ButtonKind.Secondary, delegate { HistorySelect(true); });
+                HistoryAction(I18n.T("Seleccionar", "Select"), false, delegate { HistorySelect(true); });
                 return;
             }
-            HistoryAction(I18n.T("Seleccionar todo", "Select all"), ButtonKind.Secondary, HistoryPickAll);
+            HistoryAction(I18n.T("Seleccionar todo", "Select all"), false, HistoryPickAll);
             int n = historyPicked.Count;
-            if (n > 0) HistoryAction(I18n.T("Borrar", "Delete") + " (" + n + ")", ButtonKind.Danger, HistoryDeletePicked);
-            HistoryAction(I18n.Cancel, ButtonKind.Secondary, delegate { HistorySelect(false); });
+            if (n > 0) HistoryAction(I18n.T("Borrar", "Delete") + " (" + n + ")", true, HistoryDeletePicked);
+            HistoryAction(I18n.Cancel, false, delegate { HistorySelect(false); });
         }
 
-        void HistoryAction(string text, ButtonKind kind, Action act)
+        // The same pill as the filter chips; red for the one that deletes.
+        void HistoryAction(string text, bool danger, Action act)
         {
-            MacButton b = new MacButton(text, kind) { Margin = new Thickness(0, 0, 8, 0) };
-            b.Click += act;
-            historyActions.Children.Add(b);
+            Palette pal = Ds.Brushes;
+            Border c = new TapBorder { CornerRadius = new CornerRadius(13), Height = 26, Padding = new Thickness(12, 0, 12, 1), Margin = new Thickness(0, 0, 6, 0), Cursor = Cursors.Hand,
+                                       BorderBrush = Ds.Brush(pal.Hairline), BorderThickness = HcPaint.Edge, Label = text, Do = act };
+            c.Child = Label(text, Ds.Medium, 12.5, danger ? pal.OnAccent : pal.Label);
+            c.Background = Ds.Brush(danger ? pal.Red : pal.Control);
+            if (!danger)
+            {
+                c.MouseEnter += delegate { c.Background = Ds.Brush(pal.ControlHover); };
+                c.MouseLeave += delegate { c.Background = Ds.Brush(pal.Control); };
+            }
+            c.MouseLeftButtonUp += delegate { act(); };
+            historyActions.Children.Add(c);
         }
 
         // Builds the grid again so every thumbnail shows its current state.

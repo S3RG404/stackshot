@@ -53,7 +53,6 @@ namespace Stackshot
             if (!settings.HistorySearch) Add(HistoryOffCard());
             Add(HistorySearchField());
             Add(HistoryChipsRow());
-            Add(HistoryActionsRow());
             historyStatus = HistoryStatusLine();
             Add(historyStatus);
             historyNotice = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 36, 0, 36), Visibility = Visibility.Collapsed };
@@ -257,7 +256,11 @@ namespace Stackshot
                 HistoryPaintChip(c, k);
                 chips.Children.Add(c);
             }
-            row.Children.Add(chips);
+            // The selection chips share the row, after the filters.
+            StackPanel left = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
+            left.Children.Add(chips);
+            left.Children.Add(HistoryActionChips());
+            row.Children.Add(left);
             historyCount = Label("", Ds.Regular, 12, pal.Label2);
             historyCount.HorizontalAlignment = HorizontalAlignment.Right;
             row.Children.Add(historyCount);
