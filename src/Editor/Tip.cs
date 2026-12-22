@@ -30,7 +30,11 @@ namespace Stackshot
         MI.BitmapSource shadow;
         Size shadowFor;
 
-        EdTip() { }
+        EdTip()
+        {
+            // ShowQuiet raises the tip without taking focus from its host.
+            TopMost = false;
+        }
 
         protected override bool PerPixel { get { return true; } }
 
